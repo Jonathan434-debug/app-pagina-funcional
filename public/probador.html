@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probador de la API Músicas</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background:#121212; color:#fff; margin:0; padding:20px; }
+  h1 { color:#1db954; font-size:1.3rem; }
+  .wrap { max-width:900px; margin:auto; }
+  .card { background:#1e1e1e; border-radius:10px; padding:18px; margin-bottom:18px; }
+  .presets .grupo { margin-top:8px; }
+  .presets .grupo b { color:#b3b3b3; font-size:.85rem; display:block; margin-bottom:2px; }
+  .presets button { margin:3px; padding:6px 10px; border:1px solid #333; background:#2a2a2a; color:#fff; border-radius:14px; cursor:pointer; font-size:.8rem; }
+  .presets button:hover { border-color:#1db954; }
+  .row { display:flex; gap:8px; margin-bottom:8px; }
+  select, input, textarea { background:#2a2a2a; color:#fff; border:1px solid #333; border-radius:6px; padding:9px; font-size:.9rem; }
+  input { flex:1; }
+  textarea { width:100%; min-height:90px; font-family:Consolas, monospace; box-sizing:border-box; }
+  .send { background:#1db954; color:#000; font-weight:700; border:none; border-radius:18px; padding:9px 22px; cursor:pointer; }
+  pre { background:#0d0d0d; padding:12px; border-radius:6px; overflow:auto; max-height:380px; font-size:.82rem; white-space:pre-wrap; word-break:break-all; }
+  .ok { color:#1db954; } .err { color:#e53935; } small { color:#b3b3b3; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎵 Probador de la API Músicas</h1>
+
+  <div class="card">
+    <b>Sesión:</b> <span id="estado" class="err">sin token (haga login)</span><br>
+    <small>El token se guarda solo al iniciar sesión y se envía automáticamente en las demás peticiones.</small>
+  </div>
+
+  <div class="card presets">
+    <b>Ejemplos (clic para llenar el formulario, luego pulse Enviar):</b>
+    <div id="grupos"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <select id="metodo"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
+      <input id="ruta" value="/api/productos">
+      <button class="send" id="enviar">Enviar</button>
+    </div>
+    <small>Cuerpo (JSON), solo para POST y PUT:</small>
+    <textarea id="cuerpo"></textarea>
+  </div>
+
+  <div class="card">
+    <b>Respuesta:</b> <span id="codigo"></span>
+    <pre id="resp">Aún no se ha enviado ninguna petición.</pre>
+  </div>
+</div>
+
+<script>
+  let token = '';
+
+  const grupos = [
+    ['Autenticación (POST, GET, PUT, DELETE)', [
+      ['1. Crear usuario', 'POST', '/api/users', '{\n  "nombre": "Saray",\n  "email": "saray@correo.com",\n  "password": "123456"\n}'],
+      ['2. Login (POST)', 'POST', '/api/auth/login', '{\n  "email": "saray@correo.com",\n  "password": "123456"\n}'],
+      ['Ver perfil (GET)', 'GET', '/api/auth/perfil', ''],
+      ['Cambiar contraseña (PUT)', 'PUT', '/api/auth/password', '{\n  "passwordActual": "123456",\n  "passwordNueva": "nueva1234"\n}'],
+      ['Login con contraseña nueva', 'POST', '/api/auth/login', '{\n  "email": "saray@correo.com",\n  "password": "nueva1234"\n}'],
+      ['Cerrar sesión (DELETE)', 'DELETE', '/api/auth/logout', '']
+    ]],
+    ['Usuarios', [
+      ['Listar usuarios', 'GET', '/api/users', ''],
+      ['Consultar usuario', 'GET', '/api/users/1', ''],
+      ['Actualizar usuario', 'PUT', '/api/users/1', '{\n  "nombre": "Saray Actualizada"\n}'],
+      ['Eliminar usuario', 'DELETE', '/api/users/1', '']
+    ]],
+    ['Productos (canciones)', [
+      ['Crear producto', 'POST', '/api/productos', '{\n  "titulo": "Play Date",\n  "artista": "Melanie Martinez",\n  "genero": "Alternative / Indie",\n  "trackId": "4ZO9iooMWdPKxB9w0Rb0gM",\n  "precio": 9900\n}'],
+      ['Listar productos', 'GET', '/api/productos', ''],
+      ['Consultar producto', 'GET', '/api/productos/1', ''],
+      ['Actualizar producto', 'PUT', '/api/productos/1', '{\n  "titulo": "Play Date (editada)",\n  "precio": 12000\n}'],
+      ['Eliminar producto', 'DELETE', '/api/productos/1', '']
+    ]],
+    ['Servicios (playlists)', [
+      ['Crear servicio', 'POST', '/api/servicios', '{\n  "nombre": "Playlist Indie de Saray",\n  "descripcion": "Canciones indie y alternativas",\n  "precio": 5000\n}'],
+      ['Listar servicios', 'GET', '/api/servicios', ''],
+      ['Consultar servicio', 'GET', '/api/servicios/1', ''],
+      ['Actualizar servicio', 'PUT', '/api/servicios/1', '{\n  "nombre": "Playlist Indie (editada)",\n  "precio": 7000\n}'],
+      ['Eliminar servicio', 'DELETE', '/api/servicios/1', '']
+    ]]
+  ];
+
+  const contenedor = document.getElementById('grupos');
+  grupos.forEach(([titulo, items]) => {
+    const div = document.createElement('div');
+    div.className = 'grupo';
+    div.innerHTML = '<b>' + titulo + '</b>';
+    items.forEach(([nombre, m, r, c]) => {
+      const b = document.createElement('button');
+      b.textContent = nombre;
+      b.onclick = () => {
+        document.getElementById('metodo').value = m;
+        document.getElementById('ruta').value = r;
+        document.getElementById('cuerpo').value = c;
+      };
+      div.appendChild(b);
+    });
+    contenedor.appendChild(div);
+  });
+
+  function marcarSesion(activa) {
+    const e = document.getElementById('estado');
+    e.className = activa ? 'ok' : 'err';
+    e.textContent = activa ? 'sesión iniciada ✔' : 'sin token (haga login)';
+  }
+
+  document.getElementById('enviar').onclick = async () => {
+    const metodo = document.getElementById('metodo').value;
+    const ruta = document.getElementById('ruta').value;
+    const cuerpo = document.getElementById('cuerpo').value.trim();
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    const opciones = { method: metodo, headers };
+    if (cuerpo && (metodo === 'POST' || metodo === 'PUT')) opciones.body = cuerpo;
+
+    try {
+      const r = await fetch(ruta, opciones);
+      const data = await r.json().catch(() => ({}));
+      document.getElementById('codigo').innerHTML =
+        `<span class="${r.ok ? 'ok' : 'err'}">${metodo} ${ruta} → ${r.status}</span>`;
+      document.getElementById('resp').textContent = JSON.stringify(data, null, 2);
+      if (data.token) { token = data.token; marcarSesion(true); }
+      if (r.ok && metodo === 'DELETE' && ruta === '/api/auth/logout') { token = ''; marcarSesion(false); }
+    } catch (e) {
+      document.getElementById('resp').textContent = 'Error: ' + e.message + '\n¿Está corriendo el servidor (npm start)?';
+    }
+  };
+</script>
+</body>
+</html>
